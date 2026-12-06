@@ -45,6 +45,12 @@ export default function App() {
   const [unsaved, setUnsaved] = useState(false)
   // 時間帯（朝・昼・夕）。配色とホームの海辺が切り替わる
   const time = useTimeOfDay()
+  // 12/7（日本時間 0:00〜24:00）は誕生日デザイン。0 時をまたいでも切り替わるよう 1 分ごとに確認
+  const [birthdayNow, setBirthdayNow] = useState(() => isBirthday())
+  useEffect(() => {
+    const id = setInterval(() => setBirthdayNow(isBirthday()), 60_000)
+    return () => clearInterval(id)
+  }, [])
   // 日ごとの解答数（分析画面の棒グラフ用）
   const [studyDays, setStudyDays] = useState<Map<string, number>>(new Map())
 
@@ -125,8 +131,7 @@ export default function App() {
     return { mastered, learning }
   }, [progress])
 
-  // 12/7（日本時間・4 時で日付が変わる）は誕生日デザイン
-  const birthday = previewBirthday || isBirthday(today)
+  const birthday = previewBirthday || birthdayNow
 
   if (checkMode) {
     return <Shell>{load.state === 'ready' ? <SentenceCheck items={load.items} /> : <p className="mt-24 text-center text-sub">読み込み中…</p>}</Shell>

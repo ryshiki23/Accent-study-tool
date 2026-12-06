@@ -331,7 +331,10 @@ export function drawParty(ctx: CanvasRenderingContext2D, fr: number, time: TimeO
   drawCat(ctx, fr, m, L, T.shadow)
 }
 
-/** 今日（日本時間・4 時で日付が変わる、'YYYY-MM-DD'）が誕生日か */
-export function isBirthday(today: string): boolean {
-  return today.slice(5) === '12-07'
+/**
+ * 誕生日か。日本時間の暦どおり 12/7 0:00 〜 12/8 0:00（復習の「今日」は朝 4 時で変わるが、こちらは 0 時）
+ */
+export function isBirthday(now: Date = new Date()): boolean {
+  const jst = new Date(now.getTime() + 9 * 3600 * 1000)
+  return jst.getUTCMonth() === 11 && jst.getUTCDate() === 7
 }
