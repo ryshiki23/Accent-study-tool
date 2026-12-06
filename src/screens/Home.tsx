@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type MutableRefObject } from 'react'
 import { capCount } from '../srs'
 import { levelOf } from '../level'
 import type { Mood } from '../components/Avatar'
 import PixelIcon from '../components/PixelIcon'
 import { drawSeaside, SCENE_H, SCENE_W, type TimeOfDay } from '../seaside'
+import { CAKE_HIT, drawParty, RELIGHT_FRAMES } from '../festive'
 
 interface Props {
   learnCount: number
@@ -13,6 +14,8 @@ interface Props {
   isNew: boolean
   answeredToday: number
   time: TimeOfDay
+  /** 12/7：部屋の誕生日パーティー */
+  birthday: boolean
   onLearn: () => void
   onReview: () => void
 }
@@ -24,10 +27,11 @@ function todayLabel() {
 }
 
 /** 形象のひとこと（SPEC 7.6） */
-function greeting({ isNew, reviewCount, answeredToday }: Pick<Props, 'isNew' | 'reviewCount' | 'answeredToday'>): {
+function greeting({ isNew, reviewCount, answeredToday, birthday }: Pick<Props, 'isNew' | 'reviewCount' | 'answeredToday' | 'birthday'>): {
   text: string
   mood: Mood
 } {
+  if (birthday) return { text: 'お誕生日おめでとう！', mood: reviewCount > 0 ? 'normal' : 'happy' }
   if (isNew) return { text: 'はじめまして！まずは Learn からやってみよう', mood: 'happy' }
   if (reviewCount > 0) return { text: `復習が ${capCount(reviewCount)} 個たまってるよ`, mood: 'normal' }
   if (answeredToday > 0) return { text: `今日の復習は完了！ ${answeredToday} 問がんばったね`, mood: 'happy' }
@@ -44,30 +48,48 @@ const u = (px: number) => `calc(${px} * 100cqw / 375)`
  */
 const SHIFT = `clamp(0px, calc(${u(504)} + (100cqw - 52px) / 2 + 84px + env(safe-area-inset-bottom) - 100dvh), ${u(200)})`
 const shifted = (px: number) => `calc(${u(px)} - var(--shift))`
+/** canvas 座標（幅 94）→ 画面の長さ */
+const cv = (px: number) => `calc(${px} * 100cqw / ${SCENE_W})`
+const frameNow = () => Math.floor(performance.now() / 125)
 
-/** 海辺のシーン。125ms ごとに 1 コマ。動きを減らす設定なら 1 コマだけ */
-function Scene({ time, level, mood }: { time: TimeOfDay; level: number; mood: Mood }) {
+/**
+ * ホームのシーン（海辺、12/7 は部屋の誕生日パーティー）。125ms ごとに 1 コマ。
+ * 動きを減らす設定なら止めた絵だけ（ケーキをタップしたときの花火の間だけ動かす）。
+ */
+function Scene({
+  time,
+  level,
+  mood,
+  birthday,
+  blowRef,
+}: {
+  time: TimeOfDay
+  level: number
+  mood: Mood
+  birthday: boolean
+  blowRef: MutableRefObject<number | null>
+}) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const ctx = ref.current?.getContext('2d')
     if (!ctx) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      drawSeaside(ctx, 0, time, level, mood)
-      return
-    }
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const draw = (fr: number) =>
+      birthday ? drawParty(ctx, fr, time, mood, blowRef.current) : drawSeaside(ctx, fr, time, level, mood)
     let last = -1
     let raf = 0
     const loop = () => {
-      const fr = Math.floor(performance.now() / 125)
-      if (fr !== last) {
+      const fr = frameNow()
+      const blowing = blowRef.current != null && fr - blowRef.current <= RELIGHT_FRAMES
+      if (fr !== last && (!reduced || blowing || last === -1)) {
         last = fr
-        drawSeaside(ctx, fr, time, level, mood)
+        draw(fr)
       }
       raf = requestAnimationFrame(loop)
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [time, level, mood])
+  }, [time, level, mood, birthday, blowRef])
   return (
     <canvas
       ref={ref}
@@ -81,7 +103,9 @@ function Scene({ time, level, mood }: { time: TimeOfDay; level: number; mood: Mo
 }
 
 export default function Home(props: Props) {
-  const { learnCount, reviewCount, masteredCount, time, onLearn, onReview } = props
+  const { learnCount, reviewCount, masteredCount, time, birthday, onLearn, onReview } = props
+  /** ケーキをタップしたときのコマ（ろうそくを吹き消す → 花火） */
+  const blowRef = useRef<number | null>(null)
   const lv = levelOf(masteredCount)
   const { text, mood } = greeting(props)
   const filled = lv.toNext === null ? 10 : Math.round(lv.progress * 10)
@@ -92,7 +116,19 @@ export default function Home(props: Props) {
       className="relative overflow-hidden"
       style={{ ['--shift' as string]: SHIFT, minHeight: `max(100dvh, calc(${u(504)} + (100cqw - 52px) / 2 + 84px + env(safe-area-inset-bottom) - var(--shift)))` }}
     >
-      <Scene time={time} level={lv.level} mood={mood} />
+      <Scene time={time} level={lv.level} mood={mood} birthday={birthday} blowRef={blowRef} />
+
+      {birthday && (
+        <button
+          type="button"
+          aria-label="ろうそくを吹き消す"
+          onClick={() => {
+            blowRef.current = frameNow()
+          }}
+          className="absolute bg-transparent"
+          style={{ left: cv(CAKE_HIT.x), top: `calc(${cv(CAKE_HIT.y)} - var(--shift))`, width: cv(CAKE_HIT.w), height: cv(CAKE_HIT.h) }}
+        />
+      )}
 
       {/* 頭：日付・タイトル・Lv */}
       <div className="absolute inset-x-5 flex items-start justify-between" style={{ top: `max(${u(52)}, calc(env(safe-area-inset-top) + 8px))` }}>

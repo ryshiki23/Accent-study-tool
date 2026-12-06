@@ -18,6 +18,8 @@ interface Props {
   /** 「この問題を報告」 */
   onReport: (id: string) => Promise<boolean>
   level: number
+  /** 12/7 の誕生日デザイン */
+  birthday?: boolean
 }
 
 /** 何問続けて正解したらお祝いするか（1 組に 1 回だけ） */
@@ -34,7 +36,7 @@ interface Entry {
  * 1 組の出題。間違えた語は最後にもう一度（1 語の問題で）出し、正解するまで繰り返す（SPEC 6.3.1）。
  * 進捗の記録（onAnswer）と結果画面の集計は、各問題の 1 回目の解答だけ。
  */
-export default function Quiz({ questions, sibling, onAnswer, onFinish, onQuit, onReport, level }: Props) {
+export default function Quiz({ questions, sibling, onAnswer, onFinish, onQuit, onReport, level, birthday = false }: Props) {
   const [queue, setQueue] = useState<Entry[]>(questions.map((q, i) => ({ q, origin: i, retry: false })))
   const [index, setIndex] = useState(0)
   /** A / C は選んだ位置、B は選んだ詞条の id */
@@ -131,7 +133,7 @@ export default function Quiz({ questions, sibling, onAnswer, onFinish, onQuit, o
       {celebrating && (
         <div className="pointer-events-none fixed inset-x-0 top-1/3 z-20 flex justify-center">
           <div className="animate-pop flex flex-col items-center rounded-lg border-[3px] border-ink bg-white px-6 py-4 shadow-[0_5px_0_var(--ink)]">
-            <img src={`/avatar/lv${level}_happy.png`} alt="" width={64} height={64} className="pixelated" />
+            <Avatar level={level} mood="happy" size={64} birthday={birthday} />
             <p className="mt-1 font-pixel text-lg text-primary">{STREAK} 問連続正解！</p>
           </div>
         </div>
@@ -144,7 +146,7 @@ export default function Quiz({ questions, sibling, onAnswer, onFinish, onQuit, o
         >
           ✕ やめる
         </button>
-        <Avatar level={level} mood={mood} size={48} bounceKey={mood === 'happy' ? hop : undefined} />
+        <Avatar level={level} mood={mood} size={48} bounceKey={mood === 'happy' ? hop : undefined} birthday={birthday} />
         <span className="font-pixel text-base text-ink">
           ✓ {cleared} / {questions.length}
         </span>

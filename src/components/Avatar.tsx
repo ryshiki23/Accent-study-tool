@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import Sprite from './Sprite'
+import { festiveCat } from '../festive'
 
 export type Mood = 'normal' | 'happy' | 'sad' | 'sleep'
 
@@ -7,7 +9,20 @@ export type Mood = 'normal' | 'happy' | 'sad' | 'sleep'
  * その画像がなければ下のレベルを順に探し、どれもなければ仮の画像（ドット絵）を出す。
  * → 画像を public/avatar/ に置くだけで差し替わる。
  */
-export default function Avatar({ level, mood, size = 96, bounceKey }: { level: number; mood: Mood; size?: number; bounceKey?: number }) {
+export default function Avatar({
+  level,
+  mood,
+  size = 96,
+  bounceKey,
+  birthday = false,
+}: {
+  level: number
+  mood: Mood
+  size?: number
+  bounceKey?: number
+  /** 12/7：等級に関係なくパーティー帽 + 蝶ネクタイの猫 */
+  birthday?: boolean
+}) {
   // 試すレベル（level, level-1, …, 1）。読み込みに失敗したら次へ
   const [tryLevel, setTryLevel] = useState(level)
   const [forKey, setForKey] = useState(`${level}_${mood}`)
@@ -18,7 +33,9 @@ export default function Avatar({ level, mood, size = 96, bounceKey }: { level: n
   }
   return (
     <div key={bounceKey} className={bounceKey ? 'animate-hop' : ''} style={{ width: size, height: size }}>
-      {tryLevel >= 1 ? (
+      {birthday ? (
+        <Sprite grid={festiveCat(mood)} size={size} />
+      ) : tryLevel >= 1 ? (
         <img
           src={`/avatar/lv${tryLevel}_${mood}.png`}
           alt=""

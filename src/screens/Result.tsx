@@ -8,9 +8,10 @@ interface Props {
   onHome: () => void
   /** この組でレベルが上がったら、新しいレベル */
   levelUp: number | null
+  birthday?: boolean
 }
 
-export default function Result({ summary, onHome, levelUp }: Props) {
+export default function Result({ summary, onHome, levelUp, birthday = false }: Props) {
   const { total, correct, wrong } = summary
   const [showLevelUp, setShowLevelUp] = useState(levelUp !== null)
   return (
@@ -20,7 +21,7 @@ export default function Result({ summary, onHome, levelUp }: Props) {
           <div className="animate-fade-in w-full max-w-xs rounded-lg border-[3px] border-ink bg-white p-6 text-center shadow-[0_5px_0_var(--ink)]">
             <p className="text-2xl font-extrabold text-primary">レベルアップ！</p>
             <div className="mt-4 flex justify-center">
-              <Avatar level={levelUp} mood="happy" size={112} bounceKey={1} />
+              <Avatar level={levelUp} mood="happy" size={112} bounceKey={1} birthday={birthday} />
             </div>
             <p className="mt-3 text-lg font-bold">Lv{levelUp - 1} → Lv{levelUp}</p>
             <button className="mt-5 h-12 w-full rounded-lg border-[3px] border-ink bg-primary font-bold text-white shadow-[0_4px_0_var(--ink)]">やったね！</button>

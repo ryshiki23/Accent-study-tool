@@ -4,6 +4,7 @@ import { buildLearnSet, singleQuestion, type Question } from './questions'
 import { dbConfigured, getState, onUnsavedChange, reportItem, saveAnswer } from './db'
 import { levelOf } from './level'
 import { useTimeOfDay } from './theme'
+import { isBirthday } from './festive'
 import { readUserId } from './userId'
 import { studyToday } from './date'
 import { dueRows, learnOutcome, reviewOutcome } from './srs'
@@ -33,6 +34,8 @@ type Load =
 const userId = readUserId()
 /** 開発用：/?check=sentences で例文の読み上げチェック画面（ID 不要） */
 const checkMode = new URLSearchParams(window.location.search).get('check') === 'sentences'
+/** 確認用：?preview=birthday で誕生日デザインを当日以外でも表示 */
+const previewBirthday = new URLSearchParams(window.location.search).get('preview') === 'birthday'
 
 export default function App() {
   const [load, setLoad] = useState<Load>({ state: 'loading' })
@@ -122,6 +125,9 @@ export default function App() {
     return { mastered, learning }
   }, [progress])
 
+  // 12/7（日本時間・4 時で日付が変わる）は誕生日デザイン
+  const birthday = previewBirthday || isBirthday(today)
+
   if (checkMode) {
     return <Shell>{load.state === 'ready' ? <SentenceCheck items={load.items} /> : <p className="mt-24 text-center text-sub">読み込み中…</p>}</Shell>
   }
@@ -200,6 +206,7 @@ export default function App() {
       {screen.name === 'home' ? (
         <Home
           time={time}
+          birthday={birthday}
           learnCount={learnPool.length}
           reviewCount={reviewPool.length}
           masteredCount={counts.mastered}
@@ -222,6 +229,7 @@ export default function App() {
           }}
           onReport={(id) => reportItem(userId!, id)}
           level={levelOf(counts.mastered).level}
+          birthday={birthday}
           onQuit={() => setScreen({ name: 'home' })}
         />
       )}
@@ -235,7 +243,7 @@ export default function App() {
         />
       )}
       {screen.name === 'result' && (
-        <Result summary={screen.summary} levelUp={screen.levelUp} onHome={() => setScreen({ name: 'home' })} />
+        <Result summary={screen.summary} levelUp={screen.levelUp} birthday={birthday} onHome={() => setScreen({ name: 'home' })} />
       )}
         </Shell>
       )}
