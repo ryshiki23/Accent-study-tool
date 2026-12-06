@@ -1,11 +1,15 @@
 /*
- * 季節限定のホーム：12/7 の誕生日パーティー（Claude Design の festive.js の誕生日部分を TS に移植）。
+ * 季節限定のホーム（Claude Design の festive.js を TS に移植）
+ *   - 12/7：誕生日パーティー（部屋）。ケーキをタップするとろうそくが消えて窓の外に花火
+ *   - それ以外の 12 月：クリスマスマーケット（雪・屋台・ツリー）
  * seaside と同じ作法：<canvas width="94" height="190"> に描き、CSS で拡大 + image-rendering: pixelated。
  *
  *   drawParty(ctx, fr, time, mood, blowFrame)
  *     blowFrame : ケーキをタップしたときの fr（未タップは null）。
  *                 タップ後 0–24 フレーム（3 秒）窓の外で花火、猫は happy でジャンプ、40 フレーム（5 秒）後にろうそくが再点灯
- *   festiveCat(mood) → 16×16。等級に関係なくパーティー帽 + 蝶ネクタイ
+ *   drawMarket(ctx, fr, time, mood)
+ *   festiveCat(kind, mood) → 16×16。等級に関係なく誕生日はパーティー帽 + 蝶ネクタイ、クリスマスはサンタ帽 + マフラー
+ *   festivalOf(now)  → 'birthday' | 'xmas' | null（日本時間の暦の日付）
  *   CAKE_HIT         → ケーキのタップ領域（canvas 座標）
  */
 import { paintSprite, type CatMood, type TimeOfDay } from './seaside'
@@ -13,6 +17,7 @@ import { paintSprite, type CatMood, type TimeOfDay } from './seaside'
 type Cell = string | 0
 type Grid = Cell[][]
 type PartyMood = 'normal' | 'happy' | 'sad' | 'sleep'
+export type Festival = 'birthday' | 'xmas'
 
 const N = 16
 const W = 94
@@ -43,11 +48,11 @@ function outline(g: Grid, c: string): Grid {
 const ZZ = [[13, 0], [14, 0], [15, 0], [14, 1], [13, 2], [14, 2], [15, 2]]
 const CAT = {
   o: '#3A2E4F', f: '#FFF3E4', F: '#EBCFB4', st: '#F2994A', ear: '#F7A1B5', e: '#3A2E4F', n: '#E8708F', c: '#F7B3C2', w: '#FFFFFF',
-  tear: '#8FD3F4', z: '#8C93B8', hatA: '#F27FA5', hatB: '#5AA9F0', hatC: '#F6C445', bow: '#F27FA5', bowD: '#C9507A',
+  tear: '#8FD3F4', z: '#8C93B8', red: '#D9363E', redD: '#A8262F', green: '#2F8F5B', snow: '#FFFFFF', hatA: '#F27FA5', hatB: '#5AA9F0', hatC: '#F6C445', bow: '#F27FA5', bowD: '#C9507A',
 }
 
-/** 誕生日の猫（パーティー帽 + 蝶ネクタイ）。等級に関係なく全員この衣装 */
-export function festiveCat(mood: CatMood): Grid {
+/** 季節衣装の猫。xmas = サンタ帽 + マフラー、birthday = パーティー帽 + 蝶ネクタイ。等級に関係なく全員この衣装 */
+export function festiveCat(kind: Festival, mood: CatMood): Grid {
   const g = G()
   const C = CAT
   R(g, 3, 4, 10, 1, C.f); R(g, 2, 5, 12, 7, C.f); P(g, [[2, 5], [13, 5], [2, 11], [13, 11]], 0)
@@ -55,9 +60,18 @@ export function festiveCat(mood: CatMood): Grid {
   P(g, [[7, 4], [8, 4], [7, 5], [8, 5], [5, 5], [10, 5]], C.st)
   R(g, 4, 12, 8, 3, C.f); P(g, [[6, 13], [7, 13], [8, 13], [9, 13]], C.w); P(g, [[7, 14], [8, 14]], C.F)
   P(g, [[12, 13], [13, 12], [13, 11], [14, 10]], C.st)
-  R(g, 6, 3, 4, 1, C.hatA); R(g, 7, 2, 2, 1, C.hatB); R(g, 7, 1, 2, 1, C.hatA); P(g, [[7, 0], [8, 0]], C.hatC)
-  P(g, [[9, 3]], '#D85A8A')
-  P(g, [[6, 12], [9, 12], [6, 13], [9, 13]], C.bow); P(g, [[7, 12], [8, 12]], C.bowD) // 蝶ネクタイ
+  if (kind === 'xmas') {
+    R(g, 5, 3, 6, 1, C.snow) // 帽子の白いふち
+    R(g, 6, 2, 5, 1, C.red); R(g, 7, 1, 4, 1, C.red); R(g, 9, 0, 2, 1, C.red)
+    P(g, [[10, 2], [10, 1]], C.redD)
+    P(g, [[11, 0], [11, 1]], C.snow) // ぽんぽん
+    R(g, 4, 12, 8, 1, C.red); P(g, [[5, 12], [8, 12], [11, 12]], C.green) // マフラー
+    P(g, [[9, 13], [9, 14]], C.red); P(g, [[10, 13]], C.redD); P(g, [[10, 14]], C.green)
+  } else {
+    R(g, 6, 3, 4, 1, C.hatA); R(g, 7, 2, 2, 1, C.hatB); R(g, 7, 1, 2, 1, C.hatA); P(g, [[7, 0], [8, 0]], C.hatC)
+    P(g, [[9, 3]], '#D85A8A')
+    P(g, [[6, 12], [9, 12], [6, 13], [9, 13]], C.bow); P(g, [[7, 12], [8, 12]], C.bowD) // 蝶ネクタイ
+  }
   if (mood === 'normal') { P(g, [[5, 8], [5, 9], [10, 8], [10, 9]], C.e); P(g, [[4, 10], [11, 10]], C.c); P(g, [[7, 10], [8, 10]], C.n) }
   if (mood === 'happy') { P(g, [[4, 9], [5, 8], [6, 9], [9, 9], [10, 8], [11, 9]], C.e); P(g, [[4, 10], [11, 10]], C.c); P(g, [[7, 10], [8, 10], [7, 11], [8, 11]], C.n) }
   if (mood === 'sad') { P(g, [[5, 9], [6, 8], [10, 9], [9, 8]], C.e); P(g, [[4, 10], [4, 11]], C.tear); P(g, [[11, 10]], C.c); P(g, [[7, 10], [8, 10]], C.e) }
@@ -84,7 +98,12 @@ interface Light {
   side: number
 }
 
-/** 時間帯の光。tint: 全体を寄せる色と割合 / mul: 明るさ / rim: 光が当たる側の縁の色と割合（side: 1 = 右） */
+/** 時間帯の光。tint: 全体を寄せる色と割合 / mul: 明るさ / rim: 光が当たる側の縁の色と割合（side: 1 = 右, -1 = 左） */
+const MARKET_LIGHTS: Record<TimeOfDay, Light> = {
+  morning: { tint: ['#DCE6FF', 0.12], mul: [1, 1, 1], rim: ['#FFFFFF', 0.35], side: -1 },
+  noon: { tint: null, mul: [1, 1, 1], rim: ['#FFFFFF', 0.25], side: 1 },
+  evening: { tint: ['#FFE2C4', 0.06], mul: [0.97, 0.95, 0.93], rim: ['#FFC46E', 0.5], side: 1 },
+}
 const ROOM_LIGHTS: Record<TimeOfDay, Light> = {
   morning: { tint: ['#FFF1DC', 0.08], mul: [1, 1, 1], rim: ['#FFFFFF', 0.4], side: 1 },
   noon: { tint: null, mul: [1, 1, 1], rim: ['#FFFFFF', 0.3], side: 1 },
@@ -129,13 +148,17 @@ function zz(ctx: CanvasRenderingContext2D, x: number, y: number, fr: number, col
     ;[[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]].forEach(([a, b]) => f(X + a, Y + b, 1, 1, color))
   }
 }
+function bands(f: Fill, cols: string[], y0: number, h: number) {
+  cols.forEach((c, i) => f(0, y0 + i * h, W, h, c))
+  for (let i = 1; i < cols.length; i++) for (let x = i % 2; x < W; x += 2) f(x, y0 + i * h - 1, 1, 1, cols[i])
+}
 function sag(x0: number, y0: number, x1: number, y1: number, s: number, t: number) {
   return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + s * 4 * t * (1 - t)]
 }
 
 /** 形象の位置。seaside と同じ（吹き出し・カードの位置をそのまま使える） */
 const CAT_POS = { x: 6, y: 86, scale: 2 }
-function drawCat(ctx: CanvasRenderingContext2D, fr: number, mood: PartyMood | 'party', light: Light, shadow: string) {
+function drawCat(ctx: CanvasRenderingContext2D, fr: number, kind: Festival, mood: PartyMood | 'party', light: Light, shadow: string) {
   let m: CatMood = mood === 'party' ? 'happy' : mood
   let dy = 0
   if (mood === 'normal' && fr % 32 < 2) m = 'blink'
@@ -152,7 +175,7 @@ function drawCat(ctx: CanvasRenderingContext2D, fr: number, mood: PartyMood | 'p
   ctx.globalAlpha = 0.28
   f(CAT_POS.x + 6, 117, 20, 1, shadow); f(CAT_POS.x + 9, 118, 14, 1, shadow)
   ctx.globalAlpha = 1
-  paintSprite(ctx, litSprite(festiveCat(m), light), CAT_POS.x, CAT_POS.y + dy, CAT_POS.scale)
+  paintSprite(ctx, litSprite(festiveCat(kind, m), light), CAT_POS.x, CAT_POS.y + dy, CAT_POS.scale)
   if (mood === 'sleep') zz(ctx, CAT_POS.x + 30, CAT_POS.y + 2, fr, '#FFFFFF')
 }
 
@@ -328,13 +351,147 @@ export function drawParty(ctx: CanvasRenderingContext2D, fr: number, time: TimeO
   const m = age >= 0 && age < 24 ? 'party' : mood
   const L: Light = { ...ROOM_LIGHTS[time] }
   if (time === 'evening' && !lit) L.rim = null
-  drawCat(ctx, fr, m, L, T.shadow)
+  drawCat(ctx, fr, 'birthday', m, L, T.shadow)
+}
+
+// =====================================================================
+// クリスマスマーケット
+// =====================================================================
+interface Market {
+  sky: string[]; sun?: [number, number, number, string, string]; moon?: [number, number]
+  far: string; farD: string; win: string; plaza: string; plazaD: string
+  wood: string; woodD: string; woodL: string; back: string; awnR: string; awnW: string
+  tree: string; treeD: string; ground: string; groundL: string; snowGround: string; glow: 0 | 1; shadow: string
+}
+const MK: Record<TimeOfDay, Market> = {
+  morning: { sky: ['#B9CDEB', '#C8D7EE', '#D7DFEF', '#E5E5EE', '#F1E5E1', '#F7E1D3'], sun: [16, 50, 5, '#FFF6DE', '#FCE8C8'],
+    far: '#A9B2D6', farD: '#96A0CA', win: '#D7DDF0', plaza: '#E9EEF8', plazaD: '#D3DCEE',
+    wood: '#9A6448', woodD: '#764A35', woodL: '#C08A66', back: '#6E4A3E', awnR: '#D9484F', awnW: '#FFF4EA',
+    tree: '#2F7A5A', treeD: '#235F47', ground: '#3A4468', groundL: '#46517A', snowGround: '#F4F7FC', glow: 0, shadow: '#1E2440' },
+  noon: { sky: ['#5FA6E6', '#72B1EA', '#86BDEE', '#9CC9F1', '#B4D6F4', '#CCE3F6'], sun: [30, 44, 4, '#FFFBEA', '#D6ECFB'],
+    far: '#8FB0CE', farD: '#7C9DBF', win: '#C9DCEB', plaza: '#EEF5FB', plazaD: '#D5E3F0',
+    wood: '#A26A4B', woodD: '#7B4D36', woodL: '#C99470', back: '#734C3E', awnR: '#E0474F', awnW: '#FFFFFF',
+    tree: '#2E7D5B', treeD: '#22624A', ground: '#34476A', groundL: '#3F5479', snowGround: '#FFFFFF', glow: 0, shadow: '#1A2840' },
+  evening: { sky: ['#A99BD9', '#BCA3DC', '#D2AFDA', '#E5BBD8', '#F1C7D6', '#F5D2D2'], moon: [30, 40],
+    far: '#7E6FAE', farD: '#6C5E9E', win: '#FFE39A', plaza: '#DCD6EE', plazaD: '#C6BEE2',
+    wood: '#82533F', woodD: '#5F3C30', woodL: '#A9775A', back: '#55392F', awnR: '#C63E4C', awnW: '#F3E3E2',
+    tree: '#2A6A50', treeD: '#1F5340', ground: '#2E2A4F', groundL: '#38335C', snowGround: '#E8E4F4', glow: 1, shadow: '#120F26' },
+}
+const BULBS = ['#F25C5C', '#F6C445', '#5CC98A', '#5AA9F0']
+const TOWN = [[0, 10, 14], [9, 8, 19], [16, 10, 12], [30, 12, 16], [42, 9, 21], [50, 12, 14], [61, 9, 17], [69, 11, 13], [79, 8, 19], [86, 10, 15]]
+const TREE_LIGHTS = [[74, 52], [78, 57], [72, 62], [80, 66], [75, 70], [69, 74], [83, 77], [77, 81], [71, 86], [66, 90], [81, 91], [86, 96], [74, 97], [69, 101], [79, 103]]
+
+function bulb(ctx: CanvasRenderingContext2D, f: Fill, x: number, y: number, c: string, on: boolean, glow: 0 | 1) {
+  if (on && glow) { ctx.globalAlpha = 0.35; f(x - 1, y - 1, 3, 3, '#FFE7A8'); ctx.globalAlpha = 1 }
+  f(x, y, 1, 1, on ? c : mul(c, [0.55, 0.55, 0.6]))
+}
+
+export function drawMarket(ctx: CanvasRenderingContext2D, fr: number, time: TimeOfDay, mood: PartyMood) {
+  const T = MK[time] || MK.evening
+  const f = F(ctx)
+  ctx.clearRect(0, 0, W, H)
+  bands(f, T.sky, 0, 14)
+  if (T.sun) { const [x, y, r, c, g] = T.sun; disc(f, x, y, r + 2, g); disc(f, x, y, r, c) }
+  if (T.moon) { const [x, y] = T.moon; disc(f, x, y, 4, '#FFF6DE'); disc(f, x + 2, y - 1, 3, T.sky[3]) }
+  // 遠くの町並み（屋根に雪）
+  TOWN.forEach(([x, w, h], i) => {
+    const top = 82 - h
+    f(x, top, w, h, i % 2 ? T.farD : T.far)
+    for (let k = 0; k < 3; k++) f(x + k, top - 3 + k, w - 2 * k, 1, k === 0 ? T.snowGround : i % 2 ? T.farD : T.far)
+    f(x, top - 1, w, 1, T.snowGround)
+    for (let yy = top + 3; yy < 80; yy += 4) for (let xx = x + 2; xx < x + w - 1; xx += 3) if ((xx + yy + i) % 2 === 0) f(xx, yy, 1, 2, T.win)
+  })
+  f(26, 48, 3, 30, T.farD); f(27, 42, 1, 6, T.farD); f(26, 45, 3, 1, T.farD); f(27, 47, 1, 1, T.win) // 教会の尖塔
+  f(0, 82, W, 36, T.plaza)
+  for (let x = 0; x < W; x += 2) f(x, 82, 1, 1, T.plazaD)
+  for (let i = 0; i < 18; i++) f((i * 23) % W, 86 + ((i * 11) % 30), 2, 1, T.plazaD)
+  // ツリー
+  const cx = 76
+  ;[[44, 16, 5], [56, 18, 8], [69, 19, 11], [82, 24, 14]].forEach(([y0, h, hw]) => {
+    for (let y = 0; y < h; y++) {
+      const half = Math.round(1 + ((hw - 1) * y) / (h - 1))
+      f(cx - half, y0 + y, half + 1, 1, T.tree); f(cx + 1, y0 + y, half, 1, T.treeD)
+    }
+    for (let x = -hw; x <= hw; x += 3) f(cx + x, y0 + h - 1, 2, 1, T.snowGround)
+  })
+  f(74, 106, 5, 12, T.woodD); f(74, 106, 2, 12, T.wood)
+  TREE_LIGHTS.forEach(([x, y], i) => bulb(ctx, f, x, y, BULBS[i % 4], ((fr >> 2) + i) % 5 !== 0, T.glow))
+  const sOn = (fr >> 3) % 2 === 0
+  const star = sOn ? '#FFE066' : '#F6C445'
+  if (T.glow) { ctx.globalAlpha = 0.3; disc(f, cx, 41, 3, '#FFE7A8'); ctx.globalAlpha = 1 }
+  f(cx - 1, 41, 3, 1, star); f(cx, 40, 1, 3, star)
+  if (sOn) { f(cx - 2, 41, 1, 1, '#FFF3B0'); f(cx + 2, 41, 1, 1, '#FFF3B0'); f(cx, 39, 1, 1, '#FFF3B0') }
+  // 雪だるま
+  disc(f, 88, 113, 5, '#FFFFFF'); disc(f, 88, 104, 3, '#FFFFFF')
+  for (let y = 109; y <= 118; y++) f(91, y, 2, 1, T.plazaD)
+  f(87, 103, 1, 1, '#2E2A4F'); f(89, 103, 1, 1, '#2E2A4F'); f(85, 105, 2, 1, '#F28C38')
+  f(85, 107, 7, 1, '#D9363E'); f(90, 108, 1, 2, '#D9363E')
+  f(86, 99, 5, 1, '#2E2A4F'); f(87, 96, 3, 3, '#2E2A4F')
+  // 屋台
+  f(0, 76, 57, 30, T.back)
+  for (let y = 79; y < 105; y += 4) f(0, y, 57, 1, mul(T.back, [0.86, 0.86, 0.86]))
+  ;[87, 96].forEach((y) => { f(3, y, 51, 1, T.woodL); f(3, y + 1, 51, 1, T.woodD) })
+  ;([[6, 83, '#C98A4B'], [10, 84, '#E5484D'], [14, 83, '#C98A4B'], [20, 84, '#F6C445'], [25, 83, '#5CC98A'], [31, 84, '#E5484D'], [36, 83, '#C98A4B'], [42, 84, '#5AA9F0'], [48, 83, '#F6C445'],
+    [7, 92, '#F27FA5'], [13, 93, '#FFFFFF'], [19, 92, '#C98A4B'], [27, 93, '#5AA9F0'], [33, 92, '#F6C445'], [40, 93, '#F27FA5'], [46, 92, '#FFFFFF']] as [number, number, string][])
+    .forEach(([x, y, c]) => f(x, y, 3, 3, c))
+  f(6, 59, 42, 9, T.woodD); f(7, 60, 40, 7, T.wood); f(6, 58, 42, 1, T.snowGround)
+  for (let i = 0; i < 7; i++) bulb(ctx, f, 10 + i * 6, 63, BULBS[i % 4], ((fr >> 2) + i) % 3 !== 0, T.glow)
+  for (let x = 0; x < 57; x++) { const c = Math.floor(x / 3) % 2 ? T.awnW : T.awnR; f(x, 69, 1, 7, c) }
+  f(0, 68, 57, 1, T.snowGround)
+  for (let st = 0; st < 57; st += 6) { f(st, 76, 3, 1, T.awnR); f(st + 1, 77, 1, 1, T.awnR); f(st + 3, 76, 3, 1, T.awnW); f(st + 4, 77, 1, 1, T.awnW) }
+  for (let i = 0; i < 10; i++) bulb(ctx, f, 3 + i * 6, 78, BULBS[(i + 1) % 4], ((fr >> 2) + i + 2) % 4 !== 0, T.glow)
+  ;[1, 54].forEach((x) => { f(x, 76, 3, 42, T.woodL); f(x + 2, 76, 1, 42, T.woodD) })
+  f(0, 104, 58, 2, T.woodL); f(0, 106, 58, 12, T.wood)
+  for (let x = 4; x < 58; x += 5) f(x, 106, 1, 12, T.woodD)
+  // ホットドリンクと湯気
+  ;([[42, '#D9363E'], [49, '#2F8F5B']] as [number, string][]).forEach(([x, c], k) => {
+    f(x, 100, 4, 4, c); f(x, 100, 4, 1, '#FFFFFF'); f(x + 4, 101, 1, 2, c)
+    for (let j = 0; j < 3; j++) {
+      const p = (fr + j * 4 + k * 2) % 12
+      ctx.globalAlpha = Math.max(0, 0.75 - p * 0.06)
+      f(x + 1 + ((p >> 2) % 2), 98 - p, 1, 1, '#FFFFFF')
+      ctx.globalAlpha = 1
+    }
+  })
+  // ガーランド
+  for (let i = 0; i <= 31; i++) {
+    const [x, y] = sag(-2, 31, 96, 35, 6, i / 31)
+    f(Math.round(x), Math.round(y), 4, 1, '#4A3A5C')
+    if (i % 2 === 0) bulb(ctx, f, Math.round(x) + 1, Math.round(y) + 1, BULBS[(i >> 1) % 4], ((fr >> 2) + (i >> 1)) % 4 !== 1, T.glow)
+  }
+  // 地面
+  f(0, 118, W, 3, T.snowGround)
+  for (let x = 0; x < W; x += 7) f(x + 2, 117, 3, 1, T.snowGround)
+  f(0, 121, W, 69, T.ground)
+  for (let y = 128; y < H; y += 8) {
+    f(0, y, W, 1, T.groundL)
+    for (let x = ((y >> 3) % 2) * 6; x < W; x += 12) f(x, y - 7, 1, 7, T.groundL)
+  }
+  for (let i = 0; i < 26; i++) {
+    ctx.globalAlpha = 0.55
+    f((i * 37 + 5) % W, 123 + ((i * 19) % 66), 1 + (i % 3 === 0 ? 1 : 0), 1, T.snowGround)
+    ctx.globalAlpha = 1
+  }
+  // 猫
+  drawCat(ctx, fr, 'xmas', mood, MARKET_LIGHTS[time], T.shadow)
+  // 雪
+  for (let i = 0; i < 46; i++) {
+    const sp = 1 + (i % 3)
+    const x = Math.round((i * 41 + Math.sin((fr + i * 7) / 6) * 1.5) % W)
+    const y = ((i * 29 + ((fr * sp) >> 1)) % 200) - 6
+    ctx.globalAlpha = i % 3 === 0 ? 1 : 0.8
+    f(x, y, 1, 1, '#FFFFFF')
+    if (i % 7 === 0) { f(x - 1, y, 1, 1, '#FFFFFF'); f(x + 1, y, 1, 1, '#FFFFFF'); f(x, y - 1, 1, 1, '#FFFFFF'); f(x, y + 1, 1, 1, '#FFFFFF') }
+    ctx.globalAlpha = 1
+  }
 }
 
 /**
- * 誕生日か。日本時間の暦どおり 12/7 0:00 〜 12/8 0:00（復習の「今日」は朝 4 時で変わるが、こちらは 0 時）
+ * 季節テーマ。日本時間の暦の日付で判定（0 時に切り替わる。復習の「今日」は朝 4 時で変わるが、こちらは 0 時）。
+ * 12/7 = 誕生日（優先）、それ以外の 12 月 = クリスマス
  */
-export function isBirthday(now: Date = new Date()): boolean {
+export function festivalOf(now: Date = new Date()): Festival | null {
   const jst = new Date(now.getTime() + 9 * 3600 * 1000)
-  return jst.getUTCMonth() === 11 && jst.getUTCDate() === 7
+  if (jst.getUTCMonth() !== 11) return null
+  return jst.getUTCDate() === 7 ? 'birthday' : 'xmas'
 }

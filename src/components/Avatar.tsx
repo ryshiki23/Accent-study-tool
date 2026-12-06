@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Sprite from './Sprite'
-import { festiveCat } from '../festive'
+import { festiveCat, type Festival } from '../festive'
 
 export type Mood = 'normal' | 'happy' | 'sad' | 'sleep'
 
@@ -14,14 +14,14 @@ export default function Avatar({
   mood,
   size = 96,
   bounceKey,
-  birthday = false,
+  festival = null,
 }: {
   level: number
   mood: Mood
   size?: number
   bounceKey?: number
-  /** 12/7：等級に関係なくパーティー帽 + 蝶ネクタイの猫 */
-  birthday?: boolean
+  /** 季節限定：等級に関係なく誕生日はパーティー帽、クリスマスはサンタ帽の猫 */
+  festival?: Festival | null
 }) {
   // 試すレベル（level, level-1, …, 1）。読み込みに失敗したら次へ
   const [tryLevel, setTryLevel] = useState(level)
@@ -33,8 +33,8 @@ export default function Avatar({
   }
   return (
     <div key={bounceKey} className={bounceKey ? 'animate-hop' : ''} style={{ width: size, height: size }}>
-      {birthday ? (
-        <Sprite grid={festiveCat(mood)} size={size} />
+      {festival ? (
+        <Sprite grid={festiveCat(festival, mood)} size={size} />
       ) : tryLevel >= 1 ? (
         <img
           src={`/avatar/lv${tryLevel}_${mood}.png`}

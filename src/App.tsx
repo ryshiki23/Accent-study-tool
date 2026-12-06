@@ -4,7 +4,7 @@ import { buildLearnSet, singleQuestion, type Question } from './questions'
 import { dbConfigured, getState, onUnsavedChange, reportItem, saveAnswer } from './db'
 import { levelOf } from './level'
 import { useTimeOfDay } from './theme'
-import { isBirthday } from './festive'
+import { festivalOf, type Festival } from './festive'
 import { readUserId } from './userId'
 import { studyToday } from './date'
 import { dueRows, learnOutcome, reviewOutcome } from './srs'
@@ -34,8 +34,9 @@ type Load =
 const userId = readUserId()
 /** 開発用：/?check=sentences で例文の読み上げチェック画面（ID 不要） */
 const checkMode = new URLSearchParams(window.location.search).get('check') === 'sentences'
-/** 確認用：?preview=birthday で誕生日デザインを当日以外でも表示 */
-const previewBirthday = new URLSearchParams(window.location.search).get('preview') === 'birthday'
+/** 確認用：?preview=birthday / ?preview=xmas で季節限定デザインをいつでも表示 */
+const previewParam = new URLSearchParams(window.location.search).get('preview')
+const previewFestival: Festival | null = previewParam === 'birthday' || previewParam === 'xmas' ? previewParam : null
 
 export default function App() {
   const [load, setLoad] = useState<Load>({ state: 'loading' })
@@ -45,10 +46,10 @@ export default function App() {
   const [unsaved, setUnsaved] = useState(false)
   // 時間帯（朝・昼・夕）。配色とホームの海辺が切り替わる
   const time = useTimeOfDay()
-  // 12/7（日本時間 0:00〜24:00）は誕生日デザイン。0 時をまたいでも切り替わるよう 1 分ごとに確認
-  const [birthdayNow, setBirthdayNow] = useState(() => isBirthday())
+  // 季節限定デザイン（日本時間の暦：12/7 は誕生日、ほかの 12 月はクリスマス）。0 時をまたいでも切り替わるよう 1 分ごとに確認
+  const [festivalNow, setFestivalNow] = useState(() => festivalOf())
   useEffect(() => {
-    const id = setInterval(() => setBirthdayNow(isBirthday()), 60_000)
+    const id = setInterval(() => setFestivalNow(festivalOf()), 60_000)
     return () => clearInterval(id)
   }, [])
   // 日ごとの解答数（分析画面の棒グラフ用）
@@ -131,7 +132,7 @@ export default function App() {
     return { mastered, learning }
   }, [progress])
 
-  const birthday = previewBirthday || birthdayNow
+  const festival = previewFestival ?? festivalNow
 
   if (checkMode) {
     return <Shell>{load.state === 'ready' ? <SentenceCheck items={load.items} /> : <p className="mt-24 text-center text-sub">読み込み中…</p>}</Shell>
@@ -211,7 +212,7 @@ export default function App() {
       {screen.name === 'home' ? (
         <Home
           time={time}
-          birthday={birthday}
+          festival={festival}
           learnCount={learnPool.length}
           reviewCount={reviewPool.length}
           masteredCount={counts.mastered}
@@ -234,7 +235,7 @@ export default function App() {
           }}
           onReport={(id) => reportItem(userId!, id)}
           level={levelOf(counts.mastered).level}
-          birthday={birthday}
+          festival={festival}
           onQuit={() => setScreen({ name: 'home' })}
         />
       )}
@@ -248,7 +249,7 @@ export default function App() {
         />
       )}
       {screen.name === 'result' && (
-        <Result summary={screen.summary} levelUp={screen.levelUp} birthday={birthday} onHome={() => setScreen({ name: 'home' })} />
+        <Result summary={screen.summary} levelUp={screen.levelUp} festival={festival} onHome={() => setScreen({ name: 'home' })} />
       )}
         </Shell>
       )}

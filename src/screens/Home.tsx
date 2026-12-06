@@ -4,7 +4,7 @@ import { levelOf } from '../level'
 import type { Mood } from '../components/Avatar'
 import PixelIcon from '../components/PixelIcon'
 import { drawSeaside, SCENE_H, SCENE_W, type TimeOfDay } from '../seaside'
-import { CAKE_HIT, drawParty, RELIGHT_FRAMES } from '../festive'
+import { CAKE_HIT, drawMarket, drawParty, RELIGHT_FRAMES, type Festival } from '../festive'
 
 interface Props {
   learnCount: number
@@ -14,8 +14,8 @@ interface Props {
   isNew: boolean
   answeredToday: number
   time: TimeOfDay
-  /** 12/7：部屋の誕生日パーティー */
-  birthday: boolean
+  /** 季節限定：12/7 は部屋の誕生日パーティー、それ以外の 12 月はクリスマスマーケット */
+  festival: Festival | null
   onLearn: () => void
   onReview: () => void
 }
@@ -27,12 +27,17 @@ function todayLabel() {
 }
 
 /** 形象のひとこと（SPEC 7.6） */
-function greeting({ isNew, reviewCount, answeredToday, birthday }: Pick<Props, 'isNew' | 'reviewCount' | 'answeredToday' | 'birthday'>): {
+function greeting({ isNew, reviewCount, answeredToday, festival }: Pick<Props, 'isNew' | 'reviewCount' | 'answeredToday' | 'festival'>): {
   text: string
   mood: Mood
 } {
-  if (birthday) return { text: 'お誕生日おめでとう！', mood: reviewCount > 0 ? 'normal' : 'happy' }
+  if (festival === 'birthday') return { text: 'お誕生日おめでとう！', mood: reviewCount > 0 ? 'normal' : 'happy' }
   if (isNew) return { text: 'はじめまして！まずは Learn からやってみよう', mood: 'happy' }
+  if (festival === 'xmas') {
+    if (reviewCount > 0) return { text: `雪だね！ 復習が ${capCount(reviewCount)} 個あるよ`, mood: 'normal' }
+    if (answeredToday > 0) return { text: '今日の復習は完了！ あったかくしてね', mood: 'happy' }
+    return { text: '今日の復習は完了！ zzz…', mood: 'sleep' }
+  }
   if (reviewCount > 0) return { text: `復習が ${capCount(reviewCount)} 個たまってるよ`, mood: 'normal' }
   if (answeredToday > 0) return { text: `今日の復習は完了！ ${answeredToday} 問がんばったね`, mood: 'happy' }
   return { text: '今日の復習は完了！ zzz…', mood: 'sleep' }
@@ -53,20 +58,20 @@ const cv = (px: number) => `calc(${px} * 100cqw / ${SCENE_W})`
 const frameNow = () => Math.floor(performance.now() / 125)
 
 /**
- * ホームのシーン（海辺、12/7 は部屋の誕生日パーティー）。125ms ごとに 1 コマ。
+ * ホームのシーン（海辺。12/7 は部屋の誕生日パーティー、ほかの 12 月はクリスマスマーケット）。125ms ごとに 1 コマ。
  * 動きを減らす設定なら止めた絵だけ（ケーキをタップしたときの花火の間だけ動かす）。
  */
 function Scene({
   time,
   level,
   mood,
-  birthday,
+  festival,
   blowRef,
 }: {
   time: TimeOfDay
   level: number
   mood: Mood
-  birthday: boolean
+  festival: Festival | null
   blowRef: MutableRefObject<number | null>
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -75,7 +80,11 @@ function Scene({
     if (!ctx) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const draw = (fr: number) =>
-      birthday ? drawParty(ctx, fr, time, mood, blowRef.current) : drawSeaside(ctx, fr, time, level, mood)
+      festival === 'birthday'
+        ? drawParty(ctx, fr, time, mood, blowRef.current)
+        : festival === 'xmas'
+          ? drawMarket(ctx, fr, time, mood)
+          : drawSeaside(ctx, fr, time, level, mood)
     let last = -1
     let raf = 0
     const loop = () => {
@@ -89,7 +98,7 @@ function Scene({
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [time, level, mood, birthday, blowRef])
+  }, [time, level, mood, festival, blowRef])
   return (
     <canvas
       ref={ref}
@@ -103,7 +112,7 @@ function Scene({
 }
 
 export default function Home(props: Props) {
-  const { learnCount, reviewCount, masteredCount, time, birthday, onLearn, onReview } = props
+  const { learnCount, reviewCount, masteredCount, time, festival, onLearn, onReview } = props
   /** ケーキをタップしたときのコマ（ろうそくを吹き消す → 花火） */
   const blowRef = useRef<number | null>(null)
   const lv = levelOf(masteredCount)
@@ -116,9 +125,9 @@ export default function Home(props: Props) {
       className="relative overflow-hidden"
       style={{ ['--shift' as string]: SHIFT, minHeight: `max(100dvh, calc(${u(504)} + (100cqw - 52px) / 2 + 84px + env(safe-area-inset-bottom) - var(--shift)))` }}
     >
-      <Scene time={time} level={lv.level} mood={mood} birthday={birthday} blowRef={blowRef} />
+      <Scene time={time} level={lv.level} mood={mood} festival={festival} blowRef={blowRef} />
 
-      {birthday && (
+      {festival === 'birthday' && (
         <button
           type="button"
           aria-label="ろうそくを吹き消す"
